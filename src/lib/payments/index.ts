@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { appUrl } from "@/lib/email";
+import { flutterwave } from "./flutterwave";
 
 // Payment provider boundary (PRD 10). The provider is undecided (Flutterwave or
 // Paystack, open question); "mock" lets the whole flow run locally. A real
@@ -10,6 +11,8 @@ export type Bank = { code: string; name: string };
 
 export interface PaymentProvider {
   name: string;
+  /** Request header carrying the webhook signature (default "x-signature"). */
+  signatureHeader?: string;
   /** Hosted checkout. Returns the URL to send the learner to. */
   initialize(input: { reference: string; amountKobo: number; email: string; callbackUrl: string }): Promise<{ authorizationUrl: string; providerRef: string }>;
   /** Server-side check of a payment's status by our reference. */
@@ -121,6 +124,8 @@ export function payments(): PaymentProvider {
   switch (process.env.PAYMENT_PROVIDER ?? "mock") {
     case "mock":
       return mock;
+    case "flutterwave":
+      return flutterwave;
     default:
       throw new Error(`Unknown PAYMENT_PROVIDER "${process.env.PAYMENT_PROVIDER}"`);
   }

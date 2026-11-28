@@ -6,7 +6,7 @@ import { settleWithdrawal } from "@/lib/wallet";
 export async function POST(req: Request) {
   const raw = await req.text();
   const provider = payments();
-  const event = provider.parseWebhook(raw, req.headers.get("x-signature"));
+  const event = provider.parseWebhook(raw, req.headers.get(provider.signatureHeader ?? "x-signature"));
   if (!event) return new Response("invalid signature", { status: 401 });
   if (event.event === "charge.success") {
     const v = await provider.verify(event.reference);
