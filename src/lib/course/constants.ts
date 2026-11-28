@@ -24,10 +24,24 @@ export const LIMITS = {
   videoMaxBytes: 500 * 1024 * 1024, // PRD 7.1
   videoMaxSeconds: 30 * 60, // PRD 7.1
   imageMaxBytes: 5 * 1024 * 1024,
+  resourceMaxBytes: 25 * 1024 * 1024,
+  resourcesPerLesson: 10,
 } as const;
 
 export const VIDEO_MIME = ["video/mp4"] as const;
 export const IMAGE_MIME = ["image/jpeg", "image/png"] as const;
+
+/** Downloadable lesson resources: PDF, Word, Excel and images. */
+export const RESOURCE_MIME = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ...IMAGE_MIME,
+] as const;
+/** File-picker filter for resources (extensions too, since some browsers leave the type empty). */
+export const RESOURCE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg," + RESOURCE_MIME.join(",");
 
 export const QUESTION_TYPES = {
   MC: "Multiple choice",

@@ -35,7 +35,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 data={{
                   marketingOptIn: user.marketingOptIn,
                   prefs: { courseUpdates: prefs.courseUpdates !== false, qaReplies: prefs.qaReplies !== false, communityReplies: prefs.communityReplies !== false, enrolments: prefs.enrolments !== false },
-                  legal: { isLawyer: profile.isLawyer, callYear: profile.callYear, jurisdictions: profile.jurisdictions, practiceAreas: profile.practiceAreas },
+                  legal: { isLawyer: profile.isLawyer, occupation: profile.occupation, callYear: profile.callYear, jurisdictions: profile.jurisdictions, practiceAreas: profile.practiceAreas },
                   interests: profile.interests,
                 }}
               />

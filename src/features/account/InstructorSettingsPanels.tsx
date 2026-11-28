@@ -40,14 +40,15 @@ export function InstructorAccountSections({ background, profile, accounts, banks
     <>
       <section className="flex flex-col gap-3 border-t border-line pt-6">
         <div className={head}>
-          <h2 className="m-0 text-xl font-semibold">Legal Background</h2>
+          <h2 className="m-0 text-xl font-semibold">Professional Background</h2>
           <button type="button" className={edit} onClick={() => setPanel("legal")}>Edit</button>
         </div>
         <dl className="m-0 grid grid-cols-[minmax(140px,auto)_1fr] gap-x-4 gap-y-2.5 text-[13px]">
-          <dt className="text-ink-3">Professional Title</dt><dd className="m-0 font-medium">{background.professionalTitle || "—"}</dd>
+          <dt className="text-ink-3">Lawyer</dt><dd className="m-0 font-medium">{background.isLawyer ? "Yes" : "No"}</dd>
+          <dt className="text-ink-3">{background.isLawyer ? "Professional Title" : "Profession"}</dt><dd className="m-0 font-medium">{background.professionalTitle || "—"}</dd>
           <dt className="text-ink-3">Years of Experience</dt><dd className="m-0 font-medium">{background.yearsExperience === null ? "—" : `${background.yearsExperience} years`}</dd>
-          <dt className="text-ink-3">Jurisdiction</dt><dd className="m-0 font-medium">{background.jurisdictions.join(", ") || "—"}</dd>
-          <dt className="text-ink-3">Practice Areas</dt><dd className="m-0 font-medium">{background.practiceAreas.join(", ") || "—"}</dd>
+          <dt className="text-ink-3">{background.isLawyer ? "Jurisdiction" : "Countries"}</dt><dd className="m-0 font-medium">{background.jurisdictions.join(", ") || "—"}</dd>
+          <dt className="text-ink-3">{background.isLawyer ? "Practice Areas" : "Areas of Expertise"}</dt><dd className="m-0 font-medium">{background.practiceAreas.join(", ") || "—"}</dd>
         </dl>
       </section>
 
@@ -90,8 +91,8 @@ export function InstructorAccountSections({ background, profile, accounts, banks
         )}
       </section>
 
-      <SlideOver open={panel === "legal"} title="Legal Background" description="This helps learners understand your qualifications and professional standing." onRequestClose={() => setPanel(null)}>
-        <BackgroundForm headerStep={null} initial={background} submitLabel="Save Changes" onSaved={() => saved("Your legal background has been updated.")} />
+      <SlideOver open={panel === "legal"} title="Professional Background" description="This helps learners understand your qualifications and professional standing." onRequestClose={() => setPanel(null)}>
+        <BackgroundForm headerStep={null} initial={background} submitLabel="Save Changes" onSaved={() => saved("Your professional background has been updated.")} />
       </SlideOver>
       <SlideOver open={panel === "profile"} title="Profile" description="Update your public-facing info as an instructor." onRequestClose={() => setPanel(null)}>
         <ProfileForm embedded initial={profile} submitLabel="Save Changes" onSaved={() => saved("Your public profile has been updated.")} />

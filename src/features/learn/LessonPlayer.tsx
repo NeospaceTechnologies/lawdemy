@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Topbar } from "@/components/learner/Topbar";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { ArrowRightIcon, ChevronDownIcon, CloseIcon, ExpandIcon, LockIcon, QuizIcon, TrophyIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, ChevronDownIcon, CloseIcon, DownloadIcon, ExpandIcon, FileIcon, LockIcon, QuizIcon, TrophyIcon } from "@/components/ui/icons";
 import { StarInput } from "@/components/ui/Stars";
 import { ProgressBar } from "@/components/ui/Upload";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api-client";
+import { formatBytes } from "@/lib/format";
 
 export type PlayerData = {
   courseId: string;
@@ -17,7 +18,18 @@ export type PlayerData = {
   instructor: string;
   enrolled: boolean;
   progressPct: number;
-  lesson: { id: string; title: string; number: number; videoUrl: string | null; captionsUrl: string | null; writeUp: string | null; positionSeconds: number; completed: boolean };
+  lesson: {
+    id: string;
+    title: string;
+    number: number;
+    videoUrl: string | null;
+    captionsUrl: string | null;
+    writeUp: string | null;
+    /** Files the instructor attached for download (PDF, Word, Excel, images). */
+    resources: { id: string; name: string; sizeBytes: number; url: string }[];
+    positionSeconds: number;
+    completed: boolean;
+  };
   prevHref: string | null;
   nextHref: string | null;
   summary: string;
@@ -94,11 +106,37 @@ export function LessonPlayer({ d, tab, view, children }: { d: PlayerData; tab: "
     void save({});
   }, [save]);
 
+  // Lesson content is view-only: block the save, print and copy shortcuts on this page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && ["s", "p", "c", "x", "a"].includes(e.key.toLowerCase())) {
+        const t = e.target as HTMLElement | null;
+        if (t?.closest("input, textarea, [contenteditable=true]")) return; // keep normal editing in forms
+        e.preventDefault();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const block = (e: React.SyntheticEvent) => e.preventDefault();
+
   const media = (expanded: boolean) => (
     <>
+      <p className="lesson-protected-note m-0 text-sm">Lesson content can’t be printed.</p>
       {d.lesson.videoUrl && (
-        <div className={clsx("relative overflow-hidden rounded-card bg-[#2E2A27]", expanded ? "min-h-[560px] flex-1" : "aspect-video")}>
-          <video ref={video} src={d.lesson.videoUrl} controls preload="metadata" className="h-full w-full bg-black object-contain">
+        <div className={clsx("lesson-protected relative overflow-hidden rounded-card bg-[#2E2A27]", expanded ? "min-h-[560px] flex-1" : "aspect-video")} onContextMenu={block}>
+          <video
+            ref={video}
+            src={d.lesson.videoUrl}
+            controls
+            controlsList="nodownload noremoteplayback"
+            disablePictureInPicture
+            preload="metadata"
+            onContextMenu={block}
+            onDragStart={block}
+            className="h-full w-full bg-black object-contain"
+          >
             {d.lesson.captionsUrl && <track kind="captions" src={d.lesson.captionsUrl} srcLang="en" label="English" default />}
           </video>
           <Link href={expanded ? base : `${base}?view=expanded`} aria-label={expanded ? "Exit full view" : "Expand video"} className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-control bg-white/85 text-ink">
@@ -107,7 +145,13 @@ export function LessonPlayer({ d, tab, view, children }: { d: PlayerData; tab: "
         </div>
       )}
       {d.lesson.writeUp && (
-        <article className={clsx("relative flex flex-col rounded-card border border-line", expanded ? "mx-auto w-full max-w-[960px] gap-3.5 px-14 py-10" : "gap-2.5 px-6 py-5")}>
+        <article
+          onCopy={block}
+          onCut={block}
+          onContextMenu={block}
+          onDragStart={block}
+          className={clsx("lesson-protected relative flex flex-col rounded-card border border-line select-none", expanded ? "mx-auto w-full max-w-[960px] gap-3.5 px-14 py-10" : "gap-2.5 px-6 py-5")}
+        >
           {!d.lesson.videoUrl && (
             <Link href={expanded ? base : `${base}?view=expanded`} aria-label={expanded ? "Exit reading view" : "Expand reading view"} className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-control text-ink-3 hover:bg-surface">
               <ExpandIcon />
@@ -195,6 +239,25 @@ export function LessonPlayer({ d, tab, view, children }: { d: PlayerData; tab: "
             )}
             {media(false)}
             {!d.lesson.videoUrl && !d.lesson.writeUp && <p className="m-0 rounded-card border border-dashed border-line-input p-8 text-center text-[13px] text-ink-3">This lesson has no content yet.</p>}
+            {d.lesson.resources.length > 0 && (
+              <section aria-labelledby="res-t" className="flex flex-col gap-2.5 rounded-card border border-line px-5 py-4">
+                <h2 id="res-t" className="m-0 text-base font-semibold">Lesson Resources</h2>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {d.lesson.resources.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 rounded-[10px] border border-line px-3 py-2.5">
+                      <FileIcon className="flex-none text-ink-3" />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-[13px] font-medium">{r.name}</span>
+                        <span className="text-[11px] text-muted">{formatBytes(r.sizeBytes)}</span>
+                      </span>
+                      <a href={r.url} download={r.name} className="flex items-center gap-1.5 text-[13px] font-semibold text-primary no-underline">
+                        <DownloadIcon /> Download
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {d.enrolled && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <label className="flex items-center gap-2 text-[13px]">

@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!p.success) return invalid(p.error);
   const course = await db.course.findFirst({
     where: { id: (await params).id, instructorId: user.id, deletedAt: null },
-    include: { modules: { include: { lessons: true } }, quiz: { include: { questions: true } }, _count: { select: { enrollments: true } } },
+    include: { modules: { include: { lessons: { include: { resources: true } } } }, quiz: { include: { questions: true } }, _count: { select: { enrollments: true } } },
   });
   if (!course) return fail(404, "NOT_FOUND", "Course not found.");
   const action = p.data.action;
@@ -65,7 +65,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             lessons: {
               create: m.lessons
                 .sort((a, b) => a.position - b.position)
-                .map((l) => ({ id: randomUUID(), title: l.title, position: l.position, videoAssetId: l.videoAssetId, captionsAssetId: l.captionsAssetId, writeUp: l.writeUp, durationSeconds: l.durationSeconds, durationFormat: l.durationFormat, isPreview: l.isPreview })),
+                .map((l) => ({ id: randomUUID(), title: l.title, position: l.position, videoAssetId: l.videoAssetId, captionsAssetId: l.captionsAssetId, writeUp: l.writeUp, durationSeconds: l.durationSeconds, durationFormat: l.durationFormat, isPreview: l.isPreview, resources: { create: l.resources.map((r) => ({ assetId: r.assetId, position: r.position })) } })),
             },
           })),
       },

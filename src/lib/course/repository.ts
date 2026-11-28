@@ -12,7 +12,7 @@ const courseInclude = {
   quiz: { include: { questions: { orderBy: { position: "asc" } } } },
   modules: {
     orderBy: { position: "asc" },
-    include: { lessons: { orderBy: { position: "asc" }, include: { video: true, captions: true } } },
+    include: { lessons: { orderBy: { position: "asc" }, include: { video: true, captions: true, resources: { orderBy: { position: "asc" }, include: { asset: true } } } } },
   },
 } satisfies Prisma.CourseInclude;
 
@@ -67,6 +67,7 @@ export function toDraft(c: CourseWithTree): CourseDraft {
         durationSeconds: l.durationSeconds,
         durationFormat: l.durationFormat,
         isPreview: l.isPreview,
+        resources: l.resources.map((r) => ({ id: r.asset.id, fileName: r.asset.fileName, sizeBytes: r.asset.sizeBytes })),
       })),
     })),
     quiz: c.quiz
@@ -93,6 +94,7 @@ export async function assertAssetsUsable(draft: CourseDraft, ownerId: string) {
   draft.modules.forEach((m) => m.lessons.forEach((l) => {
     if (l.video) ids.add(l.video.id);
     if (l.captions) ids.add(l.captions.id);
+    l.resources.forEach((r) => ids.add(r.id));
   }));
   if (ids.size === 0) return;
   const found = await db.mediaAsset.findMany({
@@ -145,6 +147,7 @@ async function writeTree(tx: Prisma.TransactionClient, courseId: string, draft: 
             durationSeconds: l.durationSeconds,
             durationFormat: l.durationFormat,
             isPreview: l.isPreview,
+            resources: { create: [...new Map(l.resources.map((r) => [r.id, r])).values()].map((r, ri) => ({ assetId: r.id, position: ri })) },
           })),
         },
       },

@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Radio } from "@/components/ui/Choice";
 import { FieldMessage, Label, Select, TextArea, TextInput } from "@/components/ui/Field";
 import { ImageIcon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/Logo";
@@ -85,22 +86,27 @@ export function InstructorSignUpForm() {
   );
 }
 
-/** "Tell Us About Your Legal Background" (INS-ONB-02). All fields required. */
+/**
+ * "Tell Us About Your Professional Background" (INS-ONB-02). Instructors don't have to be
+ * lawyers: lawyers give their legal title and jurisdictions; others give their profession.
+ */
 export function BackgroundForm({ initial, onSaved, submitLabel = "Continue", headerStep = 3 }: {
-  initial: { professionalTitle: string | null; yearsExperience: number | null; jurisdictions: string[]; practiceAreas: string[] };
+  initial: { isLawyer: boolean; professionalTitle: string | null; yearsExperience: number | null; jurisdictions: string[]; practiceAreas: string[] };
   onSaved?: () => void;
   submitLabel?: string;
   headerStep?: number | null;
 }) {
   const taxonomy = useTaxonomy();
   const router = useRouter();
+  const [isLawyer, setIsLawyer] = useState(initial.isLawyer);
   const [title, setTitle] = useState(initial.professionalTitle ?? "");
+  const titles = isLawyer ? taxonomy.professional_title : taxonomy.occupation;
   const [yrs, setYrs] = useState(initial.yearsExperience === null ? "" : String(initial.yearsExperience));
   const [jur, setJur] = useState(initial.jurisdictions);
   const [pa, setPa] = useState(initial.practiceAreas);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = !!title && yrs !== "" && Number(yrs) >= 0 && jur.length > 0 && pa.length > 0;
+  const ready = !!title && titles.includes(title) && yrs !== "" && Number(yrs) >= 0 && (!isLawyer || jur.length > 0) && pa.length > 0;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -108,7 +114,7 @@ export function BackgroundForm({ initial, onSaved, submitLabel = "Continue", hea
     setBusy(true);
     setError(null);
     try {
-      await api("/api/instructor/onboarding", { method: "PUT", body: { step: "background", professionalTitle: title, yearsExperience: Number(yrs), jurisdictions: jur, practiceAreas: pa } });
+      await api("/api/instructor/onboarding", { method: "PUT", body: { step: "background", isLawyer, professionalTitle: title, yearsExperience: Number(yrs), jurisdictions: jur, practiceAreas: pa } });
       if (onSaved) onSaved();
       else router.push("/instructor/onboarding/profile");
     } catch (err) {
@@ -123,24 +129,45 @@ export function BackgroundForm({ initial, onSaved, submitLabel = "Continue", hea
       {headerStep && <Header step={headerStep} />}
       {headerStep && (
         <div className="flex flex-col gap-1.5">
-          <h1 className="m-0 text-[26px] font-bold">Tell Us About Your Legal Background</h1>
+          <h1 className="m-0 text-[26px] font-bold">Tell Us About Your Professional Background</h1>
           <p className="m-0 text-sm text-ink-3">This helps learners understand your expertise and builds trust.</p>
         </div>
       )}
       {error && <FormBanner>{error}</FormBanner>}
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="mb-1 text-[13px] font-medium">Are you a lawyer?</legend>
+        <div className="flex gap-5">
+          <Radio name="ins-lawyer" label="Yes, I’m a lawyer" checked={isLawyer} onChange={() => { setIsLawyer(true); setTitle(""); }} />
+          <Radio name="ins-lawyer" label="No, I’m not a lawyer" checked={!isLawyer} onChange={() => { setIsLawyer(false); setTitle(""); }} />
+        </div>
+      </fieldset>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="role" className="font-medium">Professional Title</Label>
+        <Label htmlFor="role" className="font-medium">{isLawyer ? "Professional Title" : "Your Profession"}</Label>
         <Select id="role" value={title} onChange={(e) => setTitle(e.target.value)}>
-          <option value="">Select your current professional title</option>
-          {taxonomy.professional_title.map((t) => <option key={t}>{t}</option>)}
+          <option value="">{isLawyer ? "Select your current professional title" : "Select your profession"}</option>
+          {titles.map((t) => <option key={t}>{t}</option>)}
         </Select>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="yrs" className="font-medium">Years of Experience</Label>
         <TextInput id="yrs" type="number" min={0} max={70} inputMode="numeric" placeholder="e.g. 8" value={yrs} onChange={(e) => setYrs(e.target.value)} />
       </div>
-      <MultiSelect label="Jurisdiction" options={taxonomy.jurisdiction} value={jur} onChange={setJur} placeholder="Select where you’re authorised to practise law" searchLabel="Search jurisdiction" />
-      <MultiSelect label="Practice Area" options={taxonomy.practice_area} value={pa} onChange={setPa} placeholder="Select your areas of specialisation" searchLabel="Search practice area" />
+      <MultiSelect
+        label={isLawyer ? "Jurisdiction" : "Countries you work in (optional)"}
+        options={taxonomy.jurisdiction}
+        value={jur}
+        onChange={setJur}
+        placeholder={isLawyer ? "Select where you’re authorised to practise law" : "Select the countries you work in"}
+        searchLabel="Search jurisdiction"
+      />
+      <MultiSelect
+        label={isLawyer ? "Practice Area" : "Areas of Expertise"}
+        options={taxonomy.practice_area}
+        value={pa}
+        onChange={setPa}
+        placeholder={isLawyer ? "Select your areas of specialisation" : "Select the areas you teach"}
+        searchLabel={isLawyer ? "Search practice area" : "Search areas"}
+      />
       <Button type="submit" disabled={!ready} busy={busy} busyLabel="Saving…" className={headerStep ? "" : "self-start"}>{submitLabel}</Button>
     </form>
   );

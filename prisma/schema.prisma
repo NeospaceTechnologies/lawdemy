@@ -80,6 +80,8 @@ model User {
 model InstructorProfile {
   userId            String   @id
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Instructors need not be lawyers; non-lawyers pick a profession instead of a legal title.
+  isLawyer          Boolean  @default(true)
   professionalTitle String?
   yearsExperience   Int?
   jurisdictions     String[]
@@ -95,6 +97,8 @@ model LearnerProfile {
   userId        String    @id
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   isLawyer      Boolean?
+  // What non-lawyers do (e.g. law student, compliance), from the "occupation" list.
+  occupation    String?
   callYear      Int?
   // The design allows several jurisdictions; the PRD lists one. Stored as a list.
   jurisdictions String[]
@@ -253,8 +257,22 @@ model Lesson {
   updatedAt       DateTime       @updatedAt
 
   questions Question[]
+  resources LessonResource[]
 
   @@index([moduleId, position])
+}
+
+// Files learners can download from a lesson (PDF, Word, Excel, images). The lesson video and
+// write-up are view-only.
+model LessonResource {
+  lessonId String
+  lesson   Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  assetId  String
+  asset    MediaAsset @relation(fields: [assetId], references: [id])
+  position Int
+
+  @@id([lessonId, assetId])
+  @@index([assetId])
 }
 
 enum MediaKind {
@@ -288,6 +306,7 @@ model MediaAsset {
   lessons          Lesson[] @relation("LessonVideo")
   captionLessons   Lesson[] @relation("LessonCaptions")
   courseThumbnails Course[] @relation("CourseThumbnail")
+  lessonResources  LessonResource[]
 }
 
 model Quiz {

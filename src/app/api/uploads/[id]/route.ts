@@ -64,7 +64,8 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (error) return error;
   const inUse =
     (await db.lesson.count({ where: { videoAssetId: asset.id } })) +
-    (await db.course.count({ where: { thumbnailAssetId: asset.id } }));
+    (await db.course.count({ where: { thumbnailAssetId: asset.id } })) +
+    (await db.lessonResource.count({ where: { assetId: asset.id } }));
   if (inUse > 0) return ok({ ok: true, kept: true }); // detached on next save; cleaned up by a sweeper job
   await storage().remove(asset.storageKey);
   await db.mediaAsset.delete({ where: { id: asset.id } });

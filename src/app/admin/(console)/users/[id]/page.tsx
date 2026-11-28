@@ -61,7 +61,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
       {u.learnerProfile && (
         <section className="flex flex-col gap-1 text-[13px]">
           <h2 className="m-0 text-lg font-semibold">Profile</h2>
-          <span>{u.learnerProfile.isLawyer ? `Lawyer, called ${u.learnerProfile.callYear ?? "—"}` : "Not a lawyer"} · {u.learnerProfile.jurisdictions.join(", ") || "No jurisdictions"}</span>
+          <span>{u.learnerProfile.isLawyer ? `Lawyer, called ${u.learnerProfile.callYear ?? "—"}` : `Not a lawyer${u.learnerProfile.occupation ? ` (${u.learnerProfile.occupation})` : ""}`} · {u.learnerProfile.jurisdictions.join(", ") || "No jurisdictions"}</span>
           <span className="text-ink-3">Interests: {u.learnerProfile.interests.join(", ") || "—"}</span>
         </section>
       )}

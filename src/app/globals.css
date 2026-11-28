@@ -66,6 +66,13 @@
   }
 }
 
+/* Lesson video and write-up are view-only: nothing to print or save from the page. */
+@media print {
+  .lesson-protected { display: none !important; }
+  .lesson-protected-note { display: block !important; }
+}
+.lesson-protected-note { display: none; }
+
 /* Rich text write-up content */
 .prose-lesson h3 { font-size: 1.125rem; font-weight: 600; margin: 0.5em 0; }
 .prose-lesson h4 { font-size: 1rem; font-weight: 600; margin: 0.5em 0; }

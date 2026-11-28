@@ -1,16 +1,17 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, Radio } from "@/components/ui/Choice";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { InfoTip, TextInput } from "@/components/ui/Field";
 import { SlideOver } from "@/components/ui/SlideOver";
 import { UploadDropzone, UploadProgress } from "@/components/ui/Upload";
-import { LIMITS, VIDEO_MIME } from "@/lib/course/constants";
+import { api, ApiClientError } from "@/lib/api-client";
+import { LIMITS, RESOURCE_ACCEPT, RESOURCE_MIME, VIDEO_MIME } from "@/lib/course/constants";
 import { lessonIssues } from "@/lib/course/rules";
-import type { LessonDraft } from "@/lib/course/schema";
+import type { AssetRef, LessonDraft } from "@/lib/course/schema";
 import { joinDuration, splitDuration, type DurationFormat } from "@/lib/format";
-import { useUpload, type FileRule } from "@/lib/upload-client";
+import { mimeOf, uploadFile, useUpload, type FileRule } from "@/lib/upload-client";
 import { RichTextEditor } from "./RichTextEditor";
 import { newId } from "./model";
 
@@ -45,7 +46,47 @@ export function LessonPanel({ lesson, onSave, onClose, onFileRemoved }: Props) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const video = useUpload("VIDEO", VIDEO_RULE, lesson?.video ?? null);
   const captions = useUpload("FILE", CAPTIONS_RULE, lesson?.captions ?? null);
-  const uploading = video.state.status === "uploading" || captions.state.status === "uploading";
+  // Downloadable resources: several files, uploaded one by one.
+  const [resources, setResources] = useState<AssetRef[]>(lesson?.resources ?? []);
+  const [resUploads, setResUploads] = useState<{ key: string; fileName: string; sizeBytes: number; loaded: number }[]>([]);
+  const [resError, setResError] = useState<string | null>(null);
+  const resCtrl = useRef(new AbortController());
+  const resUploadedHere = useRef(new Set<string>());
+  useEffect(() => {
+    // Fresh controller per mount (React may mount twice in development); cancel uploads on close.
+    resCtrl.current = new AbortController();
+    return () => resCtrl.current.abort();
+  }, []);
+  const uploading = video.state.status === "uploading" || captions.state.status === "uploading" || resUploads.length > 0;
+
+  async function addResource(f: File) {
+    setResError(null);
+    if (!(RESOURCE_MIME as readonly string[]).includes(mimeOf(f)) || f.size > LIMITS.resourceMaxBytes) {
+      setResError("Upload a PDF, Word, Excel, JPEG or PNG file up to 25MB.");
+      return;
+    }
+    if (resources.length + resUploads.length >= LIMITS.resourcesPerLesson) {
+      setResError(`You can add up to ${LIMITS.resourcesPerLesson} resources to a lesson.`);
+      return;
+    }
+    const key = newId();
+    setResUploads((u) => [...u, { key, fileName: f.name, sizeBytes: f.size, loaded: 0 }]);
+    try {
+      const a = await uploadFile(f, "RESOURCE", (loaded) => setResUploads((u) => u.map((x) => (x.key === key ? { ...x, loaded } : x))), resCtrl.current.signal);
+      resUploadedHere.current.add(a.id);
+      setResources((r) => [...r, a]);
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === "AbortError")) setResError(err instanceof ApiClientError ? err.message : "Upload failed. Please try again.");
+    } finally {
+      setResUploads((u) => u.filter((x) => x.key !== key));
+    }
+  }
+
+  function removeResource(id: string) {
+    setResources((r) => r.filter((x) => x.id !== id));
+    // Only files uploaded in this panel can be deleted now; saved ones may still be in use.
+    if (resUploadedHere.current.has(id)) void api(`/api/uploads/${id}`, { method: "DELETE" }).catch(() => {});
+  }
 
   const draft: LessonDraft = {
     id: lesson?.id ?? "",
@@ -56,11 +97,12 @@ export function LessonPanel({ lesson, onSave, onClose, onFileRemoved }: Props) {
     durationSeconds: joinDuration(durA, durB, format) ?? 0,
     durationFormat: format,
     isPreview: preview,
+    resources,
   };
   const snapshot = useMemo(() => JSON.stringify(lesson ?? null), [lesson]);
   const dirty = editing
     ? JSON.stringify({ ...draft, id: lesson.id }) !== snapshot || uploading
-    : !!(title || writeUp || video.state.status !== "idle" || captions.state.status !== "idle" || durA || durB || preview);
+    : !!(title || writeUp || video.state.status !== "idle" || captions.state.status !== "idle" || resources.length > 0 || resUploads.length > 0 || durA || durB || preview);
   const ready = lessonIssues(draft).length === 0 && !uploading;
 
   function requestClose() {
@@ -150,6 +192,23 @@ export function LessonPanel({ lesson, onSave, onClose, onFileRemoved }: Props) {
           <RichTextEditor initialHtml={lesson?.writeUp ?? ""} onChange={setWriteUp} labelledBy="wu-l" />
         </div>
 
+        <div className="flex flex-col gap-1.5">
+          <span className="flex items-center gap-1.5 text-xs font-semibold">
+            Downloadable Resources (optional){" "}
+            <InfoTip text="Files learners can download, such as PDFs, Word or Excel documents and screenshots. The lesson video and write-up stay view-only." />
+          </span>
+          {resources.map((r) => (
+            <UploadProgress key={r.id} state={{ status: "done", asset: r }} onRemove={() => removeResource(r.id)} />
+          ))}
+          {resUploads.map((u) => (
+            <UploadProgress key={u.key} state={{ status: "uploading", fileName: u.fileName, sizeBytes: u.sizeBytes, loaded: u.loaded }} onRemove={() => { resCtrl.current.abort(); resCtrl.current = new AbortController(); }} />
+          ))}
+          {resError && <p role="alert" className="m-0 rounded-control bg-danger-bg px-3 py-2 text-xs text-danger-text">{resError}</p>}
+          {resources.length + resUploads.length < LIMITS.resourcesPerLesson && (
+            <UploadDropzone accept={RESOURCE_ACCEPT} hint="PDF, Word, Excel, JPEG or PNG (Max file 25MB, up to 10 files)" label="Add a resource" onFile={(f) => void addResource(f)} />
+          )}
+        </div>
+
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1 text-[15px] font-semibold">Set Lesson Duration</legend>
           <span className="text-xs text-ink-3">Choose a format and enter the estimated duration of this lesson.</span>
@@ -187,6 +246,8 @@ export function LessonPanel({ lesson, onSave, onClose, onFileRemoved }: Props) {
           setConfirmDiscard(false);
           video.remove();
           captions.remove();
+          resCtrl.current.abort();
+          for (const id of resUploadedHere.current) void api(`/api/uploads/${id}`, { method: "DELETE" }).catch(() => {});
           onClose();
         }}
       />

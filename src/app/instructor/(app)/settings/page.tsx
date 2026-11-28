@@ -36,7 +36,7 @@ export default async function InstructorSettingsPage({ searchParams }: { searchP
             content: (
               <AccountSettings user={{ firstName: user.firstName, lastName: user.lastName, email: user.email, photoUrl, role: "instructor" }} supportHref="/instructor/support" signInHref="/instructor/sign-in">
                 <InstructorAccountSections
-                  background={{ professionalTitle: profile.professionalTitle, yearsExperience: profile.yearsExperience, jurisdictions: profile.jurisdictions, practiceAreas: profile.practiceAreas }}
+                  background={{ isLawyer: profile.isLawyer, professionalTitle: profile.professionalTitle, yearsExperience: profile.yearsExperience, jurisdictions: profile.jurisdictions, practiceAreas: profile.practiceAreas }}
                   profile={{ bio: profile.bio, photoUrl, links: (profile.links ?? {}) as Record<string, string> }}
                   accounts={accounts}
                   banks={banks}

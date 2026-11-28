@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { fail } from "@/lib/http";
 import { getCurrentUser } from "@/lib/auth/session";
+import { activeEnrollment } from "@/lib/learning";
 import { storage } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -14,15 +15,17 @@ async function canView(assetId: string, kind: string, ownerId: string) {
   if (kind === "IMAGE") return true;
   const user = await getCurrentUser();
   if (user && user.id === ownerId) return true;
-  if (kind === "FILE") return !!user; // Q&A / community attachments: any signed-in user
-  const lessons = await db.lesson.findMany({
-    where: { videoAssetId: assetId },
-    select: { isPreview: true, module: { select: { course: { select: { id: true, status: true } } } } },
-  });
+  const lessonSelect = { isPreview: true, module: { select: { course: { select: { id: true, status: true } } } } } as const;
+  // Lesson resources follow the lesson's rules; other files (Q&A / community attachments) need any signed-in user.
+  const lessons =
+    kind === "FILE"
+      ? (await db.lessonResource.findMany({ where: { assetId }, select: { lesson: { select: lessonSelect } } })).map((r) => r.lesson)
+      : await db.lesson.findMany({ where: { videoAssetId: assetId }, select: lessonSelect });
+  if (kind === "FILE" && lessons.length === 0) return !!user;
   for (const l of lessons) {
     const course = l.module.course;
     if (l.isPreview && course.status === "LIVE") return true;
-    if (user && (await db.enrollment.count({ where: { courseId: course.id, learnerId: user.id } }))) return true;
+    if (user && (await activeEnrollment(course.id, user.id))) return true;
   }
   return false;
 }

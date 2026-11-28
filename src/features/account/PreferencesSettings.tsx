@@ -15,7 +15,7 @@ type Prefs = { courseUpdates: boolean; qaReplies: boolean; communityReplies: boo
 export type LearnerPrefsData = {
   marketingOptIn: boolean;
   prefs: Prefs;
-  legal: { isLawyer: boolean | null; callYear: number | null; jurisdictions: string[]; practiceAreas: string[] } | null;
+  legal: { isLawyer: boolean | null; occupation: string | null; callYear: number | null; jurisdictions: string[]; practiceAreas: string[] } | null;
   interests: string[] | null;
 };
 
@@ -58,9 +58,9 @@ export function PreferencesSettings({ data, showEnrolments }: { data: LearnerPre
     try {
       await api("/api/learner/onboarding", {
         method: "PUT",
-        body: legal.isLawyer ? { step: "legal", isLawyer: true, callYear: legal.callYear, jurisdictions: legal.jurisdictions, practiceAreas: legal.practiceAreas } : { step: "legal", isLawyer: false },
+        body: legal.isLawyer ? { step: "legal", isLawyer: true, callYear: legal.callYear, jurisdictions: legal.jurisdictions, practiceAreas: legal.practiceAreas } : { step: "legal", isLawyer: false, occupation: legal.occupation },
       });
-      toast.show({ title: "Changes Saved", body: "Your legal credentials have been updated." });
+      toast.show({ title: "Changes Saved", body: "Your background has been updated." });
       router.refresh();
     } catch (err) {
       toast.show({ tone: "error", title: "Couldn’t save", body: err instanceof ApiClientError ? err.message : undefined });
@@ -105,11 +105,20 @@ export function PreferencesSettings({ data, showEnrolments }: { data: LearnerPre
 
       {legal && (
         <section className={card}>
-          <h2 className="m-0 text-base font-semibold">Legal credentials</h2>
+          <h2 className="m-0 text-base font-semibold">Your background</h2>
           <div className="flex gap-5">
             <Radio name="pref-lawyer" label="I’m a lawyer" checked={legal.isLawyer === true} onChange={() => setLegal({ ...legal, isLawyer: true })} />
             <Radio name="pref-lawyer" label="I’m not a lawyer" checked={legal.isLawyer === false} onChange={() => setLegal({ ...legal, isLawyer: false })} />
           </div>
+          {legal.isLawyer === false && (
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+              What best describes you?
+              <Select value={legal.occupation ?? ""} onChange={(e) => setLegal({ ...legal, occupation: e.target.value || null })}>
+                <option value="">Select your profession</option>
+                {taxonomy.occupation.map((o) => <option key={o}>{o}</option>)}
+              </Select>
+            </label>
+          )}
           {legal.isLawyer && (
             <>
               <label className="flex flex-col gap-1.5 text-[13px] font-medium">
@@ -123,7 +132,7 @@ export function PreferencesSettings({ data, showEnrolments }: { data: LearnerPre
               <MultiSelect label="Practice Area" options={taxonomy.practice_area} value={legal.practiceAreas} onChange={(v) => setLegal({ ...legal, practiceAreas: v })} placeholder="Select practice areas" searchLabel="Search practice area" />
             </>
           )}
-          <Button size="md" className="self-start" disabled={!legalOk} busy={busy === "legal"} busyLabel="Saving…" onClick={saveLegal}>Save credentials</Button>
+          <Button size="md" className="self-start" disabled={!legalOk} busy={busy === "legal"} busyLabel="Saving…" onClick={saveLegal}>Save background</Button>
         </section>
       )}
 

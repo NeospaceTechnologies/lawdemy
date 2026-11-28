@@ -3,11 +3,11 @@ import { db } from "@/lib/db";
 import { fail, invalid, ok, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/lib/auth/session";
-import { IMAGE_MIME, LIMITS, VIDEO_MIME } from "@/lib/course/constants";
+import { IMAGE_MIME, LIMITS, RESOURCE_MIME, VIDEO_MIME } from "@/lib/course/constants";
 import { storage } from "@/lib/storage";
 
 const createSchema = z.object({
-  kind: z.enum(["VIDEO", "IMAGE", "FILE"]),
+  kind: z.enum(["VIDEO", "IMAGE", "FILE", "RESOURCE"]),
   fileName: z.string().trim().min(1).max(255),
   mime: z.string(),
   sizeBytes: z.number().int().positive(),
@@ -20,8 +20,20 @@ const RULES = {
   IMAGE: { mime: IMAGE_MIME as readonly string[], max: LIMITS.imageMaxBytes, label: "JPEG or PNG image up to 5MB" },
   // Q&A, reply, community and support attachments (PRD 7.1: max 10 MB).
   FILE: { mime: [...IMAGE_MIME, "application/pdf", DOCX, "text/vtt"] as readonly string[], max: 10 * 1024 * 1024, label: "JPEG, PNG, PDF or DOCX file up to 10MB" },
+  // Downloadable lesson resources, stored as FILE assets.
+  RESOURCE: { mime: RESOURCE_MIME as readonly string[], max: LIMITS.resourceMaxBytes, label: "PDF, Word, Excel, JPEG or PNG file up to 25MB" },
 };
-const EXT: Record<string, string> = { "video/mp4": "mp4", "image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf", [DOCX]: "docx", "text/vtt": "vtt" };
+const EXT: Record<string, string> = {
+  "video/mp4": "mp4",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "application/pdf": "pdf",
+  [DOCX]: "docx",
+  "application/msword": "doc",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "text/vtt": "vtt",
+};
 
 // Step 1 of an upload: register the file and get the URL to send the bytes to.
 export async function POST(req: Request) {
@@ -35,6 +47,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return invalid(parsed.error);
   const { kind, fileName, mime, sizeBytes, durationSeconds } = parsed.data;
   if (kind === "VIDEO" && user.role !== "INSTRUCTOR") return fail(403, "FORBIDDEN", "Only instructors can upload lesson videos.");
+  if (kind === "RESOURCE" && user.role !== "INSTRUCTOR") return fail(403, "FORBIDDEN", "Only instructors can add lesson resources.");
   if (mime === "text/vtt" && user.role !== "INSTRUCTOR") return fail(403, "FORBIDDEN", "Only instructors can upload captions.");
   const rule = RULES[kind];
   if (!rule.mime.includes(mime)) return fail(415, "UNSUPPORTED_TYPE", `Upload a ${rule.label}.`);
@@ -47,7 +60,7 @@ export async function POST(req: Request) {
   const asset = await db.mediaAsset.create({
     data: {
       ownerId: user.id,
-      kind,
+      kind: kind === "RESOURCE" ? "FILE" : kind,
       fileName,
       mime,
       sizeBytes,

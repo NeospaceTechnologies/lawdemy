@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { CATEGORIES } from "@/lib/course/constants";
-import { INTERESTS, JURISDICTIONS, PRACTICE_AREAS, PROFESSIONAL_TITLES } from "@/lib/taxonomy";
+import { INTERESTS, JURISDICTIONS, OCCUPATIONS, PRACTICE_AREAS, PROFESSIONAL_TITLES } from "@/lib/taxonomy";
 
 // Lists staff manage without a code release (ADM-11). Until staff edit a list it keeps
 // the built-in defaults; the first edit copies the defaults into the database.
@@ -11,7 +11,8 @@ export const TAXONOMY_KINDS = {
   category: { label: "Course categories", defaults: CATEGORIES as readonly string[] },
   practice_area: { label: "Practice areas", defaults: PRACTICE_AREAS as readonly string[] },
   jurisdiction: { label: "Jurisdictions", defaults: JURISDICTIONS as readonly string[] },
-  professional_title: { label: "Professional titles", defaults: PROFESSIONAL_TITLES as readonly string[] },
+  professional_title: { label: "Professional titles (lawyers)", defaults: PROFESSIONAL_TITLES as readonly string[] },
+  occupation: { label: "Professions (non-lawyers)", defaults: OCCUPATIONS as readonly string[] },
   interest: { label: "Areas of interest", defaults: INTERESTS as readonly string[] },
   report_reason: {
     label: "Report reasons",

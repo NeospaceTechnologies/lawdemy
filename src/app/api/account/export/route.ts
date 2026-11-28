@@ -16,8 +16,8 @@ export async function GET() {
     where: { id: user.id },
     select: {
       id: true, role: true, email: true, firstName: true, lastName: true, emailVerifiedAt: true, marketingOptIn: true, notificationPrefs: true, createdAt: true,
-      learnerProfile: { select: { isLawyer: true, callYear: true, jurisdictions: true, practiceAreas: true, interests: true, onboardedAt: true } },
-      instructorProfile: { select: { professionalTitle: true, yearsExperience: true, jurisdictions: true, practiceAreas: true, bio: true, links: true, onboardedAt: true } },
+      learnerProfile: { select: { isLawyer: true, occupation: true, callYear: true, jurisdictions: true, practiceAreas: true, interests: true, onboardedAt: true } },
+      instructorProfile: { select: { isLawyer: true, professionalTitle: true, yearsExperience: true, jurisdictions: true, practiceAreas: true, bio: true, links: true, onboardedAt: true } },
       enrollments: { select: { course: { select: { title: true } }, progressPct: true, completedAt: true, createdAt: true, certificate: { select: { verificationCode: true, issuedAt: true } } } },
       quizAttempts: { select: { quiz: { select: { course: { select: { title: true } } } }, scorePct: true, passed: true, status: true, answers: true, marks: true, submittedAt: true } },
       ratings: { select: { course: { select: { title: true } }, stars: true, updatedAt: true } },

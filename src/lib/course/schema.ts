@@ -39,6 +39,8 @@ export const lessonSchema = z.object({
   durationSeconds: z.number().int().min(0).max(24 * 3600),
   durationFormat,
   isPreview: z.boolean(),
+  /** Files learners can download (PDF, Word, Excel, images). */
+  resources: z.array(assetRef).max(LIMITS.resourcesPerLesson).default([]),
 });
 
 export const moduleSchema = z.object({

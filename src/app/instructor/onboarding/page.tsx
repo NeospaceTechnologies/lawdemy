@@ -4,13 +4,13 @@ import { BackgroundForm } from "@/features/auth/InstructorOnboarding";
 import { INSTRUCTOR_HERO } from "@/features/auth/hero";
 import { requireInstructorPage } from "@/lib/auth/pages";
 
-export const metadata: Metadata = { title: "Your legal background" };
+export const metadata: Metadata = { title: "Your professional background" };
 
 export default async function BackgroundPage() {
   const { profile } = await requireInstructorPage({ onboarding: true });
   return (
     <AuthLayout {...INSTRUCTOR_HERO}>
-      <BackgroundForm initial={{ professionalTitle: profile.professionalTitle, yearsExperience: profile.yearsExperience, jurisdictions: profile.jurisdictions, practiceAreas: profile.practiceAreas }} />
+      <BackgroundForm initial={{ isLawyer: profile.isLawyer, professionalTitle: profile.professionalTitle, yearsExperience: profile.yearsExperience, jurisdictions: profile.jurisdictions, practiceAreas: profile.practiceAreas }} />
     </AuthLayout>
   );
 }

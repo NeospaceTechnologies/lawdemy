@@ -36,6 +36,11 @@ export default async function LessonPage({ params, searchParams }: P) {
   // Enrolled learners keep access whatever the status; others can only open preview lessons of Live courses (PRD 7.2).
   if (!enrollment && !(lesson.isPreview && course.status === "LIVE")) redirect(`/courses/${courseId}`);
 
+  const resources = await db.lessonResource.findMany({
+    where: { lessonId: lesson.id, asset: { status: "READY" } },
+    orderBy: { position: "asc" },
+    select: { asset: { select: { id: true, fileName: true, sizeBytes: true } } },
+  });
   const progress = enrollment ? await db.lessonProgress.findMany({ where: { enrollmentId: enrollment.id } }) : [];
   const done = new Set(progress.filter((p) => p.completedAt).map((p) => p.lessonId));
   const idx = lessons.indexOf(lesson);
@@ -55,6 +60,7 @@ export default async function LessonPage({ params, searchParams }: P) {
       videoUrl: lesson.videoAssetId ? `/api/media/${lesson.videoAssetId}` : null,
       captionsUrl: lesson.videoAssetId && lesson.captionsAssetId ? `/api/media/${lesson.captionsAssetId}` : null,
       writeUp: lesson.writeUp,
+      resources: resources.map((r) => ({ id: r.asset.id, name: r.asset.fileName, sizeBytes: r.asset.sizeBytes, url: `/api/media/${r.asset.id}` })),
       positionSeconds: progress.find((p) => p.lessonId === lesson.id)?.positionSeconds ?? 0,
       completed: done.has(lesson.id),
     },

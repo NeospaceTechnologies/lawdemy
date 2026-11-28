@@ -12,7 +12,7 @@ function readyDraft(over: Partial<CourseDraft> = {}): CourseDraft {
     {
       id: "m1",
       title: "Intro",
-      lessons: [{ id: "l1", title: "Welcome", video: null, captions: null, writeUp: "<p>Hello</p>", durationSeconds: 300, durationFormat: "MINUTES_SECONDS", isPreview: false }],
+      lessons: [{ id: "l1", title: "Welcome", video: null, captions: null, writeUp: "<p>Hello</p>", durationSeconds: 300, durationFormat: "MINUTES_SECONDS", isPreview: false, resources: [] }],
     },
   ];
   return { ...d, ...over };

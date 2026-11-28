@@ -3,11 +3,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiClientError } from "./api-client";
 import type { AssetRef } from "./course/schema";
 
-export type UploadKind = "VIDEO" | "IMAGE" | "FILE";
+export type UploadKind = "VIDEO" | "IMAGE" | "FILE" | "RESOURCE";
 
-/** The file's MIME type; Windows and some browsers leave it empty for WebVTT captions. */
+// Windows and some browsers leave the type empty (captions) or generic (Office files).
+const BY_EXT: Record<string, string> = {
+  vtt: "text/vtt",
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+};
+
+/** The file's MIME type, falling back to its extension when the browser gives none or a generic one. */
 export function mimeOf(file: File) {
-  return file.type || (/\.vtt$/i.test(file.name) ? "text/vtt" : "");
+  const ext = /.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? "";
+  const generic = !file.type || file.type === "application/octet-stream" || file.type === "application/zip";
+  return generic ? (BY_EXT[ext] ?? file.type) : file.type;
 }
 
 function videoDuration(file: File): Promise<number | null> {

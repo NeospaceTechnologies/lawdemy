@@ -12,7 +12,7 @@ const legal = z.discriminatedUnion("isLawyer", [
     jurisdictions: z.array(z.string().max(120)).min(1, "Choose at least one jurisdiction.").max(10),
     practiceAreas: z.array(z.string().max(120)).min(1, "Choose at least one practice area.").max(15),
   }),
-  z.object({ step: z.literal("legal"), isLawyer: z.literal(false) }),
+  z.object({ step: z.literal("legal"), isLawyer: z.literal(false), occupation: z.string().trim().max(120).nullable().optional() }),
 ]);
 const interests = z.object({ step: z.literal("interests"), interests: z.array(z.string().max(120)).min(1, "Pick at least one area.").max(40) });
 const done = z.object({ step: z.literal("done"), marketingOptIn: z.boolean() });
@@ -31,11 +31,13 @@ export async function PUT(req: Request) {
     if (d.isLawyer && !((await isKnown("jurisdiction", d.jurisdictions)) && (await isKnown("practice_area", d.practiceAreas)))) {
       return fail(422, "VALIDATION_FAILED", "Choose values from the lists.");
     }
+    const occupation = !d.isLawyer && d.occupation ? d.occupation : null;
+    if (occupation && !(await isKnown("occupation", [occupation]))) return fail(422, "VALIDATION_FAILED", "Choose what best describes you from the list.");
     await db.learnerProfile.update({
       where: { userId: user.id },
       data: d.isLawyer
-        ? { isLawyer: true, callYear: d.callYear, jurisdictions: d.jurisdictions, practiceAreas: d.practiceAreas }
-        : { isLawyer: false, callYear: null, jurisdictions: [], practiceAreas: [] },
+        ? { isLawyer: true, occupation: null, callYear: d.callYear, jurisdictions: d.jurisdictions, practiceAreas: d.practiceAreas }
+        : { isLawyer: false, occupation, callYear: null, jurisdictions: [], practiceAreas: [] },
     });
   } else if (step === "interests") {
     const p = interests.safeParse(body);

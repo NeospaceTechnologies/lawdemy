@@ -24,6 +24,13 @@ export const PRACTICE_AREAS = [
   "Public & Constitutional",
 ] as const;
 
+// What people who aren't lawyers do: learners pick one, and non-lawyer instructors use it as their title.
+export const OCCUPATIONS = [
+  "Law student", "Paralegal / Legal assistant", "Compliance / Risk professional", "Human resources professional",
+  "Finance / Accounting professional", "Tax professional", "Business owner / Entrepreneur", "Technology professional",
+  "Public servant / Policy maker", "Academic / Researcher", "Journalist / Media professional", "NGO / Development professional", "Other",
+] as const;
+
 export const INTERESTS = [
   "Ecosystem Law", "Climate Litigation", "Legal Tech", "Data Privacy", "Contract Drafting", "Legal Writing", "Human Rights",
   "Corporate Law", "Arbitration", "Criminal Law", "Family Law", "Tech & IP", "Compliance",
